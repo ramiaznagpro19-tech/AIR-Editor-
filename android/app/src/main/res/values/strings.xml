@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AIR Editor</string>
+    <string name="title_activity_main">AIR Editor</string>
+    <string name="package_name">com.air.editor</string>
+    <string name="custom_url_scheme">com.air.editor</string>
+</resources>

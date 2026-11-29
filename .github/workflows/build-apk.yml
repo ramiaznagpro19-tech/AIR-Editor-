@@ -1,0 +1,82 @@
+name: Construire l'APK Android
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Dépendances + copie de l'appli web dans le projet Android
+        run: |
+          npm ci || npm install
+          npm run build
+          npx cap sync android
+
+      - name: Clé de signature (secrets GitHub, facultatif)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "AIR_VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "AIR_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "AIR_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+            echo "AIR_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "AIR_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+            echo "Signature avec la clé des secrets GitHub"
+          else
+            echo "Signature avec la clé incluse dans le dépôt"
+          fi
+
+      - name: Compiler l'APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk ../dist/AIR-Editor.apk
+
+      - name: APK en artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AIR-Editor-apk
+          path: dist/AIR-Editor.apk
+
+      - name: Publier dans les Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: AIR Editor 1.0.${{ github.run_number }}
+          body: |
+            APK Android d'AIR Editor (build n°${{ github.run_number }}).
+            Téléchargez **AIR-Editor.apk** ci-dessous et ouvrez-le sur le téléphone.
+          files: dist/AIR-Editor.apk
+          make_latest: true

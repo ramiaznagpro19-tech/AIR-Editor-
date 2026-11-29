@@ -1,0 +1,13 @@
+{
+  "appId": "com.air.editor",
+  "appName": "AIR Editor",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
